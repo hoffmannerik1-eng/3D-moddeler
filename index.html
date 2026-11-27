@@ -312,8 +312,16 @@ function makeSketchPart(){
   const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
   const coplanar=Math.max(da,db,dc)<=planeTol&&Math.abs(n.dot(normal))>.85;
   const center=a.clone().add(b).add(c).multiplyScalar(1/3).sub(origin);
-  const cut=coplanar&&inside(center.dot(tangent),center.dot(bitangent));
-  if(cut)removed++;else for(let j=0;j<3;j++){const k=i+j;keep.push(p.getX(k),p.getY(k),p.getZ(k))}
+  if(!coplanar){for(let j=0;j<3;j++){const k=i+j;keep.push(p.getX(k),p.getY(k),p.getZ(k))}continue}
+  const emit=(x,y,z)=>{const mid=x.clone().add(y).add(z).multiplyScalar(1/3).applyMatrix4(m.matrixWorld).sub(origin);if(inside(mid.dot(tangent),mid.dot(bitangent)))removed++;else keep.push(x.x,x.y,x.z,y.x,y.y,y.z,z.x,z.y,z.z)};
+  const split=(x,y,z,depth)=>{
+   const wx=x.clone().applyMatrix4(m.matrixWorld),wy=y.clone().applyMatrix4(m.matrixWorld),wz=z.clone().applyMatrix4(m.matrixWorld);
+   const longest=Math.max(wx.distanceTo(wy),wy.distanceTo(wz),wz.distanceTo(wx));
+   if(longest<=1.5||depth>=5){emit(x,y,z);return}
+   const xy=x.clone().add(y).multiplyScalar(.5),yz=y.clone().add(z).multiplyScalar(.5),zx=z.clone().add(x).multiplyScalar(.5);
+   split(x,xy,zx,depth+1);split(xy,y,yz,depth+1);split(zx,yz,z,depth+1);split(xy,yz,zx,depth+1);
+  };
+  split(a.clone().applyMatrix4(m.matrixWorld).applyMatrix4(m.matrixWorld.clone().invert()),b.clone().applyMatrix4(m.matrixWorld).applyMatrix4(m.matrixWorld.clone().invert()),c.clone().applyMatrix4(m.matrixWorld).applyMatrix4(m.matrixWorld.clone().invert()),0);
  }
  src.dispose();
  if(!removed){toast('Innerhalb der Skizze wurden keine passenden Flächen gefunden. Zeichne auf einer ebenen Modellseite.');return}
