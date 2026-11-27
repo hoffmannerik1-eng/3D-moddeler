@@ -33,7 +33,7 @@ h4{margin:12px 0 5px;font-size:11px;text-transform:uppercase;letter-spacing:.8px
 <body>
 <header>
  <span class="logo">◆ Forge3D CAD</span><button id='tl' title='Linke Leiste ein-/ausklappen'>◧</button><button id='tr' title='Rechte Leiste ein-/ausklappen'>◨</button><button id='mm' title='Mehrfachauswahl: Tippen fügt Objekte hinzu'>＋ Mehrfach</button>
- <button data-t="sel" class="on" title="V">Auswahl</button><button data-t="translate" title="W">Verschieben</button><button data-t="rotate" title="E">Drehen</button><button data-t="scale" title="R">Skalieren</button><button data-t="measure" title="M">Messen</button>
+ <button data-t="sel" class="on" title="V">Auswahl</button><button data-t="translate" title="W">Verschieben</button><button data-t="rotate" title="E">Drehen</button><button data-t="scale" title="R">Skalieren</button><button data-t="measure" title="M">Messen</button><button data-t="facecopy" title="Rechteck ziehen: Oberflächenbereich kopieren">Fläche kopieren</button>
  <span class="sep"></span><button id="un" title="Strg+Z">↶</button><button id="re" title="Strg+Y">↷</button>
  <select id="snap" title="Einrasten"><option value="1">Raster 1 mm</option><option value="0.1">Raster 0,1 mm</option><option value="5">Raster 5 mm</option><option value="0">Raster aus</option></select>
  <span class="sp"></span>
@@ -217,11 +217,60 @@ tc.addEventListener('dragging-changed',e=>{oc.enabled=!e.value;if(!e.value){fill
 F('un').onclick=undo;F('re').onclick=redo;
 
 // Picken & Messen
-const ray=new R.Raycaster(),mv=new R.Vector2();let dn=null,gz=false,mp2=[];const mg=new R.Group();sc.add(mg);
+
+const ray=new R.Raycaster(),mv=new R.Vector2();let dn=null,gz=false,mp2=[];
+const mg=new R.Group();sc.add(mg);
+const marquee=document.createElement('div');
+marquee.style.cssText='position:absolute;display:none;border:1px solid #65a2ff;background:#4c8dff30;pointer-events:none;z-index:3';
+view.appendChild(marquee);
+let boxStart=null;
+function marqueeAt(e){
+ const r=cv.getBoundingClientRect(),x=Math.min(boxStart[0],e.clientX),y=Math.min(boxStart[1],e.clientY);
+ marquee.style.left=(x-r.left)+'px';marquee.style.top=(y-r.top)+'px';
+ marquee.style.width=Math.abs(e.clientX-boxStart[0])+'px';marquee.style.height=Math.abs(e.clientY-boxStart[1])+'px';
+}
+function copySurfaceRect(e){
+ const r=cv.getBoundingClientRect(),x1=Math.min(boxStart[0],e.clientX),x2=Math.max(boxStart[0],e.clientX),y1=Math.min(boxStart[1],e.clientY),y2=Math.max(boxStart[1],e.clientY);
+ const targets=sel.length?sel.slice():objs.filter(m=>m.visible&&!m.userData.locked);
+ let picked=0;
+ for(const m of targets){
+  if(!m.visible||m.userData.locked)continue;
+  m.updateMatrixWorld(true);
+  const src=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();
+  const pos=src.attributes.position,keep=[],take=[];
+  for(let i=0;i+2<pos.count;i+=3){
+   const a=V3().fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);
+   const b=V3().fromBufferAttribute(pos,i+1).applyMatrix4(m.matrixWorld);
+   const c=V3().fromBufferAttribute(pos,i+2).applyMatrix4(m.matrixWorld);
+   const center=a.clone().add(b).add(c).multiplyScalar(1/3).project(cam);
+   const sx=r.left+(center.x+1)*.5*r.width,sy=r.top+(1-center.y)*.5*r.height;
+   const inside=center.z>=-1&&center.z<=1&&sx>=x1&&sx<=x2&&sy>=y1&&sy<=y2;
+   const out=inside?take:keep;
+   [i,i+1,i+2].forEach(j=>out.push(pos.getX(j),pos.getY(j),pos.getZ(j)));
+  }
+  if(take.length){
+   const world=[];
+   for(let i=0;i<take.length;i+=3){
+    const a=V3(take[i],take[i+1],take[i+2]).applyMatrix4(m.matrixWorld);
+    world.push(a.x,a.y,a.z);
+   }
+   const remain=bakedGeo(keep);
+   m.geometry.dispose();m.geometry=remain;edges(m);
+   const cp=add('baked',{G:bakedGeo(world),p:[0,0,0],n:'Flächenauswahl Kopie',c:m.userData.col});
+   picked+=take.length/9;
+  }
+  src.dispose();
+ }
+ marquee.style.display='none';boxStart=null;
+ if(picked){push();select([objs[objs.length-1]]);toast(picked+' Dreiecke als neues Objekt kopiert')}
+ else toast('Im Rechteck keine sichtbaren Flächen gefunden');
+}
+
 function mClear(){mp2=[];while(mg.children.length)mg.remove(mg.children[0])}
 const hit=e=>{const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);return ray.intersectObjects(objs.filter(m=>m.visible),false)[0]};
-cv.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY];gz=tc.axis!==null&&!!tc.object});
-cv.addEventListener('pointerup',e=>{if(!dn||gz||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>4)return;const h=hit(e);
+cv.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY];gz=tc.axis!==null&&!!tc.object;if(tool==='facecopy'){boxStart=[e.clientX,e.clientY];marquee.style.display='block';marqueeAt(e)}});
+cv.addEventListener('pointermove',e=>{if(tool==='facecopy'&&boxStart)marqueeAt(e)});
+cv.addEventListener('pointerup',e=>{if(tool==='facecopy'&&boxStart){if(Math.hypot(e.clientX-boxStart[0],e.clientY-boxStart[1])>5)copySurfaceRect(e);else{marquee.style.display='none';boxStart=null;toast('Ziehe ein Rechteck über den gewünschten Oberflächenbereich')}dn=null;return}if(!dn||gz||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>4)return;const h=hit(e);
  if(tool==='curve'){const p=V3();if(ray.ray.intersectPlane(gp,p)){const s=+F('snap').value;if(s){p.x=Math.round(p.x/s)*s;p.z=Math.round(p.z/s)*s}p.y=0;cp.push(p);cDraw()}return}if(tool==='measure'){if(!h)return;if(mp2.length>=2)mClear();mp2.push(h.point.clone());const s=new R.Mesh(new R.SphereGeometry(.8,10,8),new R.MeshBasicMaterial({color:0xffd23f,depthTest:false}));s.position.copy(h.point);s.renderOrder=9;mg.add(s);
   if(mp2.length===2){const l=new R.Line(new R.BufferGeometry().setFromPoints(mp2),new R.LineBasicMaterial({color:0xffd23f,depthTest:false}));l.renderOrder=9;mg.add(l);const d=mp2[1].clone().sub(mp2[0]);
    $('#info').textContent='Abstand: '+d.length().toFixed(2)+' mm (ΔX '+Math.abs(d.x).toFixed(2)+' · ΔY '+Math.abs(d.y).toFixed(2)+' · ΔZ '+Math.abs(d.z).toFixed(2)+')'}return}
