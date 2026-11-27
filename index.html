@@ -392,7 +392,7 @@ const hit=e=>{const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.wid
     if(!faces.has(i/3))keep.push(p.getX(i),p.getY(i),p.getZ(i),p.getX(i+1),p.getY(i+1),p.getZ(i+1),p.getX(i+2),p.getY(i+2),p.getZ(i+2));
     else removed++;
    }
-   src.dispose();const old=m.geometry;m.geometry=bakedGeo(keep);old.dispose();m.userData.type='baked';
+   src.dispose();if(!keep.length){kill(m);return}const old=m.geometry;m.geometry=bakedGeo(keep);old.dispose();m.userData.type='baked';
    if(m.userData.e){m.remove(m.userData.e);m.userData.e.geometry.dispose();m.userData.e=null}
    m.userData.snapEdges=null;mat(m);edges(m);
   });
@@ -401,7 +401,7 @@ const hit=e=>{const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.wid
  }
  cv.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY];gz=tc.axis!==null&&!!tc.object;if(tool==='eraser'){eraseDown=true;lastErase=[e.clientX,e.clientY];oc.enabled=false;eraseSketchAt(e);cv.setPointerCapture(e.pointerId)}if(tool==='surfaceerase'){surfaceEraseDown=true;surfaceEraseHits.clear();surfaceEraseLast=null;oc.enabled=false;paintEraseSurface(e);cv.setPointerCapture(e.pointerId)}if(tool==='facecopy'){boxStart=[e.clientX,e.clientY];marquee.style.display='block';marqueeAt(e)}});
 cv.addEventListener('pointermove',e=>{if(tool==='facecopy'&&boxStart)marqueeAt(e);if(tool==='eraser'&&eraseDown)eraseSketchAt(e);if(tool==='surfaceerase'&&surfaceEraseDown)paintEraseSurface(e)});
-cv.addEventListener('pointerup',e=>{if(tool==='eraser'){eraseDown=false;lastErase=null;oc.enabled=true}if(tool==='surfaceerase'&&surfaceEraseDown){surfaceEraseDown=false;finishSurfaceErase();oc.enabled=true}if(tool==='facecopy'&&boxStart){if(Math.hypot(e.clientX-boxStart[0],e.clientY-boxStart[1])>5)copySurfaceRect(e);else{marquee.style.display='none';boxStart=null;toast('Ziehe ein Rechteck über den gewünschten Oberflächenbereich')}dn=null;return}if(!dn||gz||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>4)return;const h=hit(e);
+cv.addEventListener('pointerup',e=>{if(tool==='eraser'){eraseDown=false;lastErase=null;oc.enabled=true}if(tool==='surfaceerase'){if(surfaceEraseDown){surfaceEraseDown=false;finishSurfaceErase();oc.enabled=true}dn=null;return}if(tool==='facecopy'&&boxStart){if(Math.hypot(e.clientX-boxStart[0],e.clientY-boxStart[1])>5)copySurfaceRect(e);else{marquee.style.display='none';boxStart=null;toast('Ziehe ein Rechteck über den gewünschten Oberflächenbereich')}dn=null;return}if(!dn||gz||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>4)return;const h=hit(e);
  if(tool==='sketch'){if(!h){toast('Bitte direkt auf eine Oberfläche klicken');return}if(!sketchPts.length){sketchPts=[];if(sketchPaths.length===1&&!sketchPaths[0].length)sketchPaths[0]=sketchPts;else sketchPaths.push(sketchPts);sketchNormal.copy(h.face.normal).applyMatrix3(new R.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize()}const sketchPoint=snapSketchEdge(e,h);if(!sketchPts.length||sketchPts[sketchPts.length-1].distanceTo(sketchPoint)>.05){sketchPts.push(sketchPoint);drawSketch()}return}
  if(tool==='eraser'){eraseSketchAt(e);return}
  if(tool==='curve'){const p=V3();if(ray.ray.intersectPlane(gp,p)){const s=+F('snap').value;if(s){p.x=Math.round(p.x/s)*s;p.z=Math.round(p.z/s)*s}p.y=0;cp.push(p);cDraw()}return}if(tool==='measure'){if(!h)return;if(mp2.length>=2)mClear();mp2.push(h.point.clone());const s=new R.Mesh(new R.SphereGeometry(.8,10,8),new R.MeshBasicMaterial({color:0xffd23f,depthTest:false}));s.position.copy(h.point);s.renderOrder=9;mg.add(s);
