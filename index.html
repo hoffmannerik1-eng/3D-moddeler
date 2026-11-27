@@ -51,7 +51,7 @@ h4{margin:12px 0 5px;font-size:11px;text-transform:uppercase;letter-spacing:.8px
  <div class="fl"><label>Tiefe</label><input id="sd" type="number" value="20"></div>
  <div class="fl"><label>Höhe</label><input id="sh" type="number" value="10"></div>
  <button id="ex" class="pri" style="width:100%">Extrudieren (mm)</button>
- <h4>Text (3D)</h4><textarea id='xt' rows='2' style='width:100%' placeholder='Text eingeben'>Forge3D</textarea><div class='fl'><label>Schrift</label><select id='xf'></select></div><div class='fl'><label>Größe mm</label><input id='xs' type='number' value='20'></div><div class='fl'><label>Tiefe mm</label><input id='xd' type='number' value='4'></div><button id='xa' class='pri' style='width:100%'>Text hinzufügen</button><h4>Kurve zeichnen</h4><div class='fl'><label>Radius mm</label><input id='cr' type='number' value='2' step='.5'></div><div class='fl'><label>Höhe mm</label><input id='ch' type='number' value='10'></div><div class='fl'><label></label><span><input id='cc' type='checkbox' style='width:auto'> geschlossen</span></div><button id='cs' class='pri' style='width:100%'>Kurve starten (K)</button><div class='g2' style='margin-top:5px'><button id='ct'>Als Rohr</button><button id='cf'>Als Fläche</button></div><button id='cx' style='width:100%;margin-top:5px'>Punkte löschen</button><h4>Hand-Skizze → 3D-Teil</h4><div class="fl"><label>Extrusion mm</label><input id="skh" type="number" value="8" min="0.2" step="0.5"></div><button id="skfinish" class="pri" style="width:100%">Umrandung schließen & 3D-Teil</button><div class="fl"><label>Radierergröße</label><input id="skr" type="range" min="3" max="60" value="18"><span id="skrval">18 px</span></div><button id="skclear" style="width:100%;margin-top:5px">Skizze löschen</button><small style="display:block;color:var(--mut);margin:5px 0">Hand-Skizze wählen, dann Eckpunkte auf dem Modell anklicken. Mindestens 3 Punkte setzen.</small><h4>Szene</h4><div id="tree"></div>
+ <h4>Text (3D)</h4><textarea id='xt' rows='2' style='width:100%' placeholder='Text eingeben'>Forge3D</textarea><div class='fl'><label>Schrift</label><select id='xf'></select></div><div class='fl'><label>Größe mm</label><input id='xs' type='number' value='20'></div><div class='fl'><label>Tiefe mm</label><input id='xd' type='number' value='4'></div><button id='xa' class='pri' style='width:100%'>Text hinzufügen</button><h4>Kurve zeichnen</h4><div class='fl'><label>Radius mm</label><input id='cr' type='number' value='2' step='.5'></div><div class='fl'><label>Höhe mm</label><input id='ch' type='number' value='10'></div><div class='fl'><label></label><span><input id='cc' type='checkbox' style='width:auto'> geschlossen</span></div><button id='cs' class='pri' style='width:100%'>Kurve starten (K)</button><div class='g2' style='margin-top:5px'><button id='ct'>Als Rohr</button><button id='cf'>Als Fläche</button></div><button id='cx' style='width:100%;margin-top:5px'>Punkte löschen</button><h4>Hand-Skizze → Fläche ausschneiden</h4><div class="fl"><label>Extrusion mm</label><input id="skh" type="number" value="8" min="0.2" step="0.5"></div><button id="skfinish" class="pri" style="width:100%">Skizze: Fläche ausschneiden</button><div class="fl"><label>Radierergröße</label><input id="skr" type="range" min="3" max="60" value="18"><span id="skrval">18 px</span></div><button id="skclear" style="width:100%;margin-top:5px">Skizze löschen</button><small style="display:block;color:var(--mut);margin:5px 0">Hand-Skizze wählen, dann Eckpunkte auf dem Modell anklicken. Mindestens 3 Punkte setzen.</small><h4>Szene</h4><div id="tree"></div>
 </aside>
 <div id="view"><canvas id="cv"></canvas>
  <div id="vc"><button data-v="top">Oben</button><button data-v="front">Vorne</button><button data-v="right">Rechts</button><button data-v="iso">Iso</button></div>
@@ -285,25 +285,41 @@ F('un').onclick=undo;F('re').onclick=redo;F('copy').onclick=copySelection;F('pas
 const ray=new R.Raycaster(),mv=new R.Vector2();let dn=null,gz=false,mp2=[];
 const mg=new R.Group();sc.add(mg);
 const sketchGroup=new R.Group();sc.add(sketchGroup);
-let sketchPts=[],sketchPaths=[sketchPts],eraseDown=false,lastErase=null;
+let sketchPts=[],sketchPaths=[sketchPts],eraseDown=false,lastErase=null,sketchTarget=null;
 function drawSketch(){while(sketchGroup.children.length){const o=sketchGroup.children.pop();if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();sketchGroup.remove(o)}sketchPaths.forEach(path=>{if(!path.length)return;path.forEach(p=>{const d=new R.Mesh(new R.SphereGeometry(.65,8,6),new R.MeshBasicMaterial({color:0x42ffb0,depthTest:false}));d.position.copy(p);d.renderOrder=20;sketchGroup.add(d)});if(path.length>1){const line=new R.Line(new R.BufferGeometry().setFromPoints(path),new R.LineBasicMaterial({color:0x42ffb0,depthTest:false}));line.renderOrder=20;sketchGroup.add(line)}})}
-function clearSketch(){sketchPts=[];sketchPaths=[sketchPts];drawSketch()}
+function clearSketch(){sketchPts=[];sketchPaths=[sketchPts];sketchTarget=null;drawSketch()}
 function eraseSketchAt(e){const radius=+F('skr').value||18,r=cv.getBoundingClientRect(),project=p=>{const q=p.clone().project(cam);return{x:(q.x+1)*r.width/2+r.left,y:(1-q.y)*r.height/2+r.top}},inside=p=>{const q=project(p);return Math.hypot(q.x-e.clientX,q.y-e.clientY)<=radius};let changed=false,next=[];for(const path of sketchPaths){if(path.length===1){if(!inside(path[0]))next.push(path);else changed=true;continue}let run=[];for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1],steps=Math.max(2,Math.ceil(a.distanceTo(b)*2)),outside=[];for(let j=0;j<=steps;j++){const p=a.clone().lerp(b,j/steps);outside.push({p,ok:!inside(p)})}for(let j=0;j<outside.length;j++){if(outside[j].ok){if(!run.length||run[run.length-1].distanceTo(outside[j].p)>.001)run.push(outside[j].p)}else{changed=true;if(run.length>1)next.push(run);run=[]}}}if(run.length>1)next.push(run);if(path.some(inside))changed=true}if(changed){sketchPaths=next;sketchPts=sketchPaths.length===1?sketchPaths[0]:[];drawSketch()}}
 F('skr').oninput=e=>F('skrval').textContent=e.target.value+' px';
 function makeSketchPart(){
- if(sketchPaths.length!==1||sketchPaths[0].length<3){toast('Für ein 3D-Teil brauchst du eine zusammenhängende Umrandung mit mindestens 3 Punkten');return}
- sketchPts=sketchPaths[0];const origin=sketchPts[0].clone(),normal=sketchNormal.clone().normalize();
+ if(sketchPaths.length!==1||sketchPaths[0].length<3){toast('Zeichne eine geschlossene Umrandung mit mindestens 3 Punkten');return}
+ const m=sketchTarget;
+ if(!m||!objs.includes(m)){toast('Beginne die Skizze direkt auf dem gewünschten Modell');return}
+ sketchPts=sketchPaths[0];m.updateMatrixWorld(true);
+ const origin=sketchPts[0].clone(),normal=sketchNormal.clone().normalize();
  let tangent=sketchPts[1].clone().sub(origin);tangent.addScaledVector(normal,-tangent.dot(normal));
  if(tangent.lengthSq()<1e-8){toast('Die ersten zwei Punkte liegen zu nah beieinander');return}
  tangent.normalize();const bitangent=new R.Vector3().crossVectors(normal,tangent).normalize();
- const pts=sketchPts.map(p=>{const d=p.clone().sub(origin);return new R.Vector2(d.dot(tangent),d.dot(bitangent))});
- const shape=new R.Shape(pts);shape.closePath();
- const h=Math.max(.2,+F('skh').value||8),g=new R.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,steps:1,curveSegments:1});
- const a=g.attributes.position.array,out=[];
- for(let i=0;i<a.length;i+=3){const p=origin.clone().addScaledVector(tangent,a[i]).addScaledVector(bitangent,a[i+1]).addScaledVector(normal,a[i+2]);out.push(p.x,p.y,p.z)}
- g.dispose();const geom=bakedGeo(out);geom.computeBoundingBox();const c=geom.boundingBox.getCenter(V3());geom.translate(-c.x,-c.y,-c.z);
- const m=add('baked',{G:geom,p:c.toArray(),n:'Hand-Skizze'});
- push();select([m]);clearSketch();setTool('sel');toast('3D-Teil erstellt')
+ const poly=sketchPts.map(p=>{const d=p.clone().sub(origin);return [d.dot(tangent),d.dot(bitangent)]});
+ const inside=(x,y)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>y)!==(b[1]>y))&&(x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]))c=!c}return c};
+ const src=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone(),p=src.attributes.position,keep=[];
+ let removed=0;const wp=new R.Vector3(),a=new R.Vector3(),b=new R.Vector3(),c=new R.Vector3();
+ const planeTol=Math.max(.12,Math.min(.6,m.userData.type==='baked'?.25:.35));
+ for(let i=0;i+2<p.count;i+=3){
+  a.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);
+  b.fromBufferAttribute(p,i+1).applyMatrix4(m.matrixWorld);
+  c.fromBufferAttribute(p,i+2).applyMatrix4(m.matrixWorld);
+  const da=Math.abs(a.clone().sub(origin).dot(normal)),db=Math.abs(b.clone().sub(origin).dot(normal)),dc=Math.abs(c.clone().sub(origin).dot(normal));
+  const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+  const coplanar=Math.max(da,db,dc)<=planeTol&&Math.abs(n.dot(normal))>.85;
+  const center=a.clone().add(b).add(c).multiplyScalar(1/3).sub(origin);
+  const cut=coplanar&&inside(center.dot(tangent),center.dot(bitangent));
+  if(cut)removed++;else for(let j=0;j<3;j++){const k=i+j;keep.push(p.getX(k),p.getY(k),p.getZ(k))}
+ }
+ src.dispose();
+ if(!removed){toast('Innerhalb der Skizze wurden keine passenden Flächen gefunden. Zeichne auf einer ebenen Modellseite.');return}
+ const old=m.geometry;
+ if(!keep.length){kill(m)}else{m.geometry=bakedGeo(keep);old.dispose();m.userData.type='baked';if(m.userData.e){m.remove(m.userData.e);m.userData.e.geometry.dispose();m.userData.e=null}m.userData.snapEdges=null;mat(m);edges(m)}
+ push();select(sel.filter(x=>x!==m));clearSketch();setTool('sel');toast(removed+' Flächendreiecke innerhalb der Skizze entfernt')
 }
 let sketchNormal=new R.Vector3(0,1,0);
 F('skfinish').onclick=makeSketchPart;F('skclear').onclick=clearSketch;
@@ -356,7 +372,18 @@ function copySurfaceRect(e){
 function mClear(){mp2=[];while(mg.children.length)mg.remove(mg.children[0])}
 const hit=e=>{const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);return ray.intersectObjects(objs.filter(m=>m.visible),false)[0]};
  // Schneller Kantensnap: Kanten pro Objekt nur einmal berechnen und zwischenspeichern
- function snapSketchEdge(e,h){
+ function snapPreviousSketchLine(e,point){
+ const rect=cv.getBoundingClientRect();let best=point,bestD=10;
+ const screen=p=>{const q=p.clone().project(cam);return [rect.left+(q.x+1)*rect.width/2,rect.top+(1-q.y)*rect.height/2]};
+ for(const path of sketchPaths){for(let i=0;i<path.length-1;i++){
+  const a=path[i],b=path[i+1],A=screen(a),B=screen(b),dx=B[0]-A[0],dy=B[1]-A[1],l=dx*dx+dy*dy||1;
+  const t=Math.max(0,Math.min(1,((e.clientX-A[0])*dx+(e.clientY-A[1])*dy)/l));
+  const d=Math.hypot(e.clientX-(A[0]+dx*t),e.clientY-(A[1]+dy*t));
+  if(d<bestD){bestD=d;best=a.clone().lerp(b,t)}
+ }}
+ return best.clone()
+}
+function snapSketchEdge(e,h){
   if(!h)return h.point.clone();
   const m=h.object;
   if(!m.userData.snapEdges){
@@ -382,7 +409,22 @@ const hit=e=>{const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.wid
   if(surfaceEraseLast&&Math.hypot(e.clientX-surfaceEraseLast[0],e.clientY-surfaceEraseLast[1])<5)return;
   surfaceEraseLast=[e.clientX,e.clientY];
   const h=hit(e);if(!h||h.faceIndex==null||h.object.userData.locked)return;
-  let set=surfaceEraseHits.get(h.object);if(!set){set=new Set();surfaceEraseHits.set(h.object,set)}set.add(h.faceIndex);
+  let set=surfaceEraseHits.get(h.object);if(!set){set=new Set();surfaceEraseHits.set(h.object,set)}
+  const m=h.object;m.updateMatrixWorld(true);const pos=m.geometry.attributes.position,idx=m.geometry.index;
+  const rect=cv.getBoundingClientRect(),radius=+F('skr').value||18,hitN=h.face.normal.clone().applyMatrix3(new R.Matrix3().getNormalMatrix(m.matrixWorld)).normalize(),hitZ=h.point.clone().project(cam).z;
+  const triCount=idx?idx.count/3:pos.count/3;
+  const va=new R.Vector3(),vb=new R.Vector3(),vc=new R.Vector3(),cent=new R.Vector3();
+  for(let f=0;f<triCount;f++){
+   if(set.has(f))continue;
+   const ia=idx?idx.getX(f*3):f*3,ib=idx?idx.getX(f*3+1):f*3+1,ic=idx?idx.getX(f*3+2):f*3+2;
+   va.fromBufferAttribute(pos,ia);vb.fromBufferAttribute(pos,ib);vc.fromBufferAttribute(pos,ic);
+   cent.copy(va).add(vb).add(vc).multiplyScalar(1/3).applyMatrix4(m.matrixWorld);
+   const q=cent.clone().project(cam),sx=rect.left+(q.x+1)*rect.width/2,sy=rect.top+(1-q.y)*rect.height/2;
+   if(Math.hypot(sx-e.clientX,sy-e.clientY)>radius||Math.abs(q.z-hitZ)>.035)continue;
+   const fn=vb.clone().sub(va).cross(vc.clone().sub(va)).transformDirection(m.matrixWorld);
+   if(Math.abs(fn.dot(hitN))<.45)continue;
+   set.add(f);
+  }
  }
  function finishSurfaceErase(){
   let removed=0;
@@ -402,7 +444,7 @@ const hit=e=>{const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.wid
  cv.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY];gz=tc.axis!==null&&!!tc.object;if(tool==='eraser'){eraseDown=true;lastErase=[e.clientX,e.clientY];oc.enabled=false;eraseSketchAt(e);cv.setPointerCapture(e.pointerId)}if(tool==='surfaceerase'){surfaceEraseDown=true;surfaceEraseHits.clear();surfaceEraseLast=null;oc.enabled=false;paintEraseSurface(e);cv.setPointerCapture(e.pointerId)}if(tool==='facecopy'){boxStart=[e.clientX,e.clientY];marquee.style.display='block';marqueeAt(e)}});
 cv.addEventListener('pointermove',e=>{if(tool==='facecopy'&&boxStart)marqueeAt(e);if(tool==='eraser'&&eraseDown)eraseSketchAt(e);if(tool==='surfaceerase'&&surfaceEraseDown)paintEraseSurface(e)});
 cv.addEventListener('pointerup',e=>{if(tool==='eraser'){eraseDown=false;lastErase=null;oc.enabled=true}if(tool==='surfaceerase'){if(surfaceEraseDown){surfaceEraseDown=false;finishSurfaceErase();oc.enabled=true}dn=null;return}if(tool==='facecopy'&&boxStart){if(Math.hypot(e.clientX-boxStart[0],e.clientY-boxStart[1])>5)copySurfaceRect(e);else{marquee.style.display='none';boxStart=null;toast('Ziehe ein Rechteck über den gewünschten Oberflächenbereich')}dn=null;return}if(!dn||gz||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>4)return;const h=hit(e);
- if(tool==='sketch'){if(!h){toast('Bitte direkt auf eine Oberfläche klicken');return}if(!sketchPts.length){sketchPts=[];if(sketchPaths.length===1&&!sketchPaths[0].length)sketchPaths[0]=sketchPts;else sketchPaths.push(sketchPts);sketchNormal.copy(h.face.normal).applyMatrix3(new R.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize()}const sketchPoint=snapSketchEdge(e,h);if(!sketchPts.length||sketchPts[sketchPts.length-1].distanceTo(sketchPoint)>.05){sketchPts.push(sketchPoint);drawSketch()}return}
+ if(tool==='sketch'){if(!h){toast('Bitte direkt auf eine Oberfläche klicken');return}if(!sketchPts.length){sketchPts=[];sketchTarget=h.object;if(sketchPaths.length===1&&!sketchPaths[0].length)sketchPaths[0]=sketchPts;else sketchPaths.push(sketchPts);sketchNormal.copy(h.face.normal).applyMatrix3(new R.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize()}let sketchPoint=snapSketchEdge(e,h);sketchPoint=snapPreviousSketchLine(e,sketchPoint);if(!sketchPts.length||sketchPts[sketchPts.length-1].distanceTo(sketchPoint)>.05){sketchPts.push(sketchPoint);drawSketch()}return}
  if(tool==='eraser'){eraseSketchAt(e);return}
  if(tool==='curve'){const p=V3();if(ray.ray.intersectPlane(gp,p)){const s=+F('snap').value;if(s){p.x=Math.round(p.x/s)*s;p.z=Math.round(p.z/s)*s}p.y=0;cp.push(p);cDraw()}return}if(tool==='measure'){if(!h)return;if(mp2.length>=2)mClear();mp2.push(h.point.clone());const s=new R.Mesh(new R.SphereGeometry(.8,10,8),new R.MeshBasicMaterial({color:0xffd23f,depthTest:false}));s.position.copy(h.point);s.renderOrder=9;mg.add(s);
   if(mp2.length===2){const l=new R.Line(new R.BufferGeometry().setFromPoints(mp2),new R.LineBasicMaterial({color:0xffd23f,depthTest:false}));l.renderOrder=9;mg.add(l);const d=mp2[1].clone().sub(mp2[0]);
