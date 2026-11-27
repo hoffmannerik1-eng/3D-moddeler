@@ -236,11 +236,11 @@ function copyHalf(axis,side){
  else toast('Keine Flächen zum Kopieren gefunden');
 }
 const halfPanel=document.createElement('div');
-halfPanel.style.cssText='display:flex;gap:5px;flex-wrap:wrap;margin:5px 0';
-halfPanel.innerHTML='<select id="halfAxis"><option value="0">X-Achse (links/rechts)</option><option value="1">Y-Achse (unten/oben)</option><option value="2">Z-Achse (vorne/hinten)</option></select><select id="halfSide"><option value="low">Linke / untere Seite</option><option value="high">Rechte / obere Seite</option></select><button id="halfGo" class="pri">Hälfte kopieren</button>';
-const mirrorHeading=[...document.querySelectorAll('h4')].find(x=>x.textContent.trim()==='Spiegeln');
-if(mirrorHeading){mirrorHeading.parentNode.insertBefore(halfPanel,mirrorHeading)}
-F('halfGo').onclick=()=>copyHalf(+F('halfAxis').value,F('halfSide').value);
+halfPanel.style.cssText='display:flex;gap:5px;flex-wrap:wrap;margin:7px 0';
+halfPanel.innerHTML='<button id="halfGo" class="pri" style="width:100%;padding:9px">Hälfte duplizieren (X / links)</button>';
+const boolHeading=[...document.querySelectorAll('h4')].find(x=>x.textContent.trim()==='Boolesche Operationen');
+if(boolHeading){boolHeading.parentNode.insertBefore(halfPanel,boolHeading.nextElementSibling)}
+F('halfGo').onclick=()=>copyHalf(0,'low');
 
 
 // Ausrichten / Spiegeln
