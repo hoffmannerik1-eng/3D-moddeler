@@ -196,7 +196,45 @@ function csg(op){const s=sel;let res;
  if(!arr.length){toast('Ergebnis ist leer');return}
  const g=bakedGeo(arr);g.computeBoundingBox();const c=g.boundingBox.getCenter(V3());g.translate(-c.x,-c.y,-c.z);
  const col=s.find(m=>!m.userData.hole).userData.col;[...s].forEach(kill);const m=add('baked',{G:g,p:c.toArray(),c:col,n:{uni:'Vereinigung',sub:'Differenz',int:'Schnitt'}[op]});push();select([m])}
+
 F('bu').onclick=()=>csg('uni');F('bs').onclick=()=>csg('sub');F('bi').onclick=()=>csg('int');
+function copyHalf(axis,side){
+ if(!sel.length){toast('Erst ein Objekt auswählen');return}
+ let made=[];
+ sel.forEach(m=>{
+  if(!m.geometry||!m.geometry.attributes.position)return;
+  const src=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone(),p=src.attributes.position;
+  let min=Infinity,max=-Infinity;
+  for(let i=0;i<p.count;i++){const v=p.getComponent(i,axis);min=Math.min(min,v);max=Math.max(max,v)}
+  const cut=(min+max)/2,inside=v=>side==='low'?v<=cut+1e-7:v>=cut-1e-7;
+  const out=[];
+  const interp=(a,b,va,vb)=>{const t=(cut-va)/(vb-va);return a.clone().lerp(b,t)};
+  for(let i=0;i+2<p.count;i+=3){
+   let poly=[0,1,2].map(j=>V3(p.getX(i+j),p.getY(i+j),p.getZ(i+j)));
+   const clipped=[];
+   for(let j=0;j<3;j++){
+    const a=poly[j],b=poly[(j+1)%3],ia=inside(a.getComponent(axis)),ib=inside(b.getComponent(axis));
+    if(ia)clipped.push(a);
+    if(ia!==ib)clipped.push(interp(a,b,a.getComponent(axis),b.getComponent(axis)));
+   }
+   for(let j=1;j<clipped.length-1;j++)[clipped[0],clipped[j],clipped[j+1]].forEach(v=>out.push(v.x,v.y,v.z));
+  }
+  if(out.length<9){src.dispose();return}
+  const g=bakedGeo(out);g.computeBoundingBox();const center=g.boundingBox.getCenter(V3());g.translate(-center.x,-center.y,-center.z);
+  const pos=m.position.clone().add(center.clone().applyEuler(m.rotation).multiply(m.scale));
+  const cp=add('baked',{G:g,p:pos.toArray(),q:[m.rotation.x,m.rotation.y,m.rotation.z],k:m.scale.toArray(),c:m.userData.col,n:m.userData.name+' – Hälfte'});
+  made.push(cp);src.dispose();
+ });
+ if(made.length){push();select(made);toast('Halbe Objektseite als neues Objekt kopiert')}
+ else toast('Keine Flächen zum Kopieren gefunden');
+}
+const halfPanel=document.createElement('div');
+halfPanel.style.cssText='display:flex;gap:5px;flex-wrap:wrap;margin:5px 0';
+halfPanel.innerHTML='<select id="halfAxis"><option value="0">X-Achse (links/rechts)</option><option value="1">Y-Achse (unten/oben)</option><option value="2">Z-Achse (vorne/hinten)</option></select><select id="halfSide"><option value="low">Linke / untere Seite</option><option value="high">Rechte / obere Seite</option></select><button id="halfGo" class="pri">Hälfte kopieren</button>';
+const mirrorHeading=[...document.querySelectorAll('h4')].find(x=>x.textContent.trim()==='Spiegeln');
+if(mirrorHeading){mirrorHeading.parentNode.insertBefore(halfPanel,mirrorHeading)}
+F('halfGo').onclick=()=>copyHalf(+F('halfAxis').value,F('halfSide').value);
+
 
 // Ausrichten / Spiegeln
 const AL=$('#al');['X','Y','Z'].forEach((a,i)=>{const r=document.createElement('div');r.className='g3';['Min','Mitte','Max'].forEach((lb,j)=>{const b=document.createElement('button');b.textContent=a+' '+lb;b.onclick=()=>align(i,j);r.appendChild(b)});AL.appendChild(r)});
@@ -287,8 +325,14 @@ function zip(files){const CT=[];for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k
   const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint32(16,cr,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);C.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+d.length});
  const cs=C.reduce((s,a)=>s+a.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,ks.length,true);e.setUint16(10,ks.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
  return new Blob([...L,...C,new Uint8Array(e.buffer)],{type:'application/zip'})}
-async function saveF(name,data){let d=null;try{d=window.claude&&await claude.use('downloads')}catch(x){}
- if(!d){toast('Download nur in der Claude-Ansicht der Seite verfügbar');return}try{await d.save({filename:name,data});toast('Gespeichert: '+name)}catch(x){if(!x||x.code!=='declined')toast('Speichern fehlgeschlagen')}}
+async function saveF(name,data){
+ try{
+  const blob=data instanceof Blob?data:new Blob([data],{type:name.endsWith('.json')?'application/json':'application/octet-stream'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Auf deinem Gerät gespeichert: '+name);
+ }catch(err){toast('Download fehlgeschlagen – Browser-Download erlauben')}
+}
 F('exp').onclick=()=>{const g=new R.Group(),src=F('esel').checked&&sel.length?sel:objs.filter(m=>m.visible);let c=0;
  src.forEach(m=>{if(!m.userData.hole){g.add(new R.Mesh(wg(m),new R.MeshBasicMaterial()));c++}});if(!c){toast('Nichts zu exportieren');return}
  g.scale.setScalar(+F('esc').value||1);g.updateMatrixWorld(true);const f=F('fm').value,o={};
