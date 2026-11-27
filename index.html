@@ -213,7 +213,7 @@ function copyHalf(axis=0,side='low'){
   const src=source.geometry.index?source.geometry.toNonIndexed():source.geometry.clone();
   const p=src.attributes.position, cutAxis=axis;
   let min=Infinity,max=-Infinity;
-  for(let i=0;i<p.count;i++){const v=p.getComponent(i,cutAxis);min=Math.min(min,v);max=Math.max(max,v)}
+  for(let i=0;i<p.count;i++){const v=cutAxis===0?p.getX(i):cutAxis===1?p.getY(i):p.getZ(i);min=Math.min(min,v);max=Math.max(max,v)}
   if(!Number.isFinite(min)||!Number.isFinite(max)||max-min<1e-8){src.dispose();toast('Objekt hat keine teilbare Größe');return}
   const cut=(min+max)/2, inside=v=>side==='low'?v<=cut+1e-7:v>=cut-1e-7;
   const out=[],capPoints=[];
