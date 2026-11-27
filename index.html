@@ -221,7 +221,7 @@ function copyHalf(axis,side){
   }
   if(out.length<9){src.dispose();return}
   const g=bakedGeo(out);g.computeBoundingBox();const center=g.boundingBox.getCenter(V3());g.translate(-center.x,-center.y,-center.z);
-  const pos=m.position.clone().add(center.clone().applyEuler(m.rotation).multiply(m.scale));
+  const offset=center.clone().multiply(m.scale).applyEuler(m.rotation);const pos=m.position.clone().add(offset);
   const cp=add('baked',{G:g,p:pos.toArray(),q:[m.rotation.x,m.rotation.y,m.rotation.z],k:m.scale.toArray(),c:m.userData.col,n:m.userData.name+' – Hälfte'});
   made.push(cp);src.dispose();
  });
