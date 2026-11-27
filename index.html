@@ -33,7 +33,7 @@ h4{margin:12px 0 5px;font-size:11px;text-transform:uppercase;letter-spacing:.8px
 <body>
 <header>
  <span class="logo">◆ Forge3D CAD</span><button id='tl' title='Linke Leiste ein-/ausklappen'>◧</button><button id='tr' title='Rechte Leiste ein-/ausklappen'>◨</button><button id='mm' title='Mehrfachauswahl: Tippen fügt Objekte hinzu'>＋ Mehrfach</button>
- <button data-t="sel" class="on" title="V">Auswahl</button><button data-t="translate" title="W">Verschieben</button><button data-t="rotate" title="E">Drehen</button><button data-t="scale" title="R">Skalieren</button><button data-t="measure" title="M">Messen</button><button data-t="facecopy" title="Rechteck ziehen: Oberflächenbereich kopieren">Fläche kopieren</button>
+ <button data-t="sel" class="on" title="V">Auswahl</button><button data-t="translate" title="W">Verschieben</button><button data-t="rotate" title="E">Drehen</button><button data-t="scale" title="R">Skalieren</button><button data-t="measure" title="M">Messen</button><button data-t="facecopy" title="Rechteck ziehen: Oberflächenbereich kopieren">Fläche kopieren</button><button data-t="sketch" title="Punkte auf dem 3D-Modell anklicken">Hand-Skizze</button><button data-t="eraser" title="Skizzenlinien anklicken zum Löschen">Radierer</button>
  <span class="sep"></span><button id="un" title="Strg+Z">↶</button><button id="re" title="Strg+Y">↷</button><button id="copy" title="Strg+C">Kopieren</button><button id="paste" title="Strg+V">Einfügen</button>
  <select id="snap" title="Einrasten"><option value="1">Raster 1 mm</option><option value="0.1">Raster 0,1 mm</option><option value="5">Raster 5 mm</option><option value="0">Raster aus</option></select>
  <span class="sp"></span>
@@ -51,7 +51,7 @@ h4{margin:12px 0 5px;font-size:11px;text-transform:uppercase;letter-spacing:.8px
  <div class="fl"><label>Tiefe</label><input id="sd" type="number" value="20"></div>
  <div class="fl"><label>Höhe</label><input id="sh" type="number" value="10"></div>
  <button id="ex" class="pri" style="width:100%">Extrudieren (mm)</button>
- <h4>Text (3D)</h4><textarea id='xt' rows='2' style='width:100%' placeholder='Text eingeben'>Forge3D</textarea><div class='fl'><label>Schrift</label><select id='xf'></select></div><div class='fl'><label>Größe mm</label><input id='xs' type='number' value='20'></div><div class='fl'><label>Tiefe mm</label><input id='xd' type='number' value='4'></div><button id='xa' class='pri' style='width:100%'>Text hinzufügen</button><h4>Kurve zeichnen</h4><div class='fl'><label>Radius mm</label><input id='cr' type='number' value='2' step='.5'></div><div class='fl'><label>Höhe mm</label><input id='ch' type='number' value='10'></div><div class='fl'><label></label><span><input id='cc' type='checkbox' style='width:auto'> geschlossen</span></div><button id='cs' class='pri' style='width:100%'>Kurve starten (K)</button><div class='g2' style='margin-top:5px'><button id='ct'>Als Rohr</button><button id='cf'>Als Fläche</button></div><button id='cx' style='width:100%;margin-top:5px'>Punkte löschen</button><h4>Szene</h4><div id="tree"></div>
+ <h4>Text (3D)</h4><textarea id='xt' rows='2' style='width:100%' placeholder='Text eingeben'>Forge3D</textarea><div class='fl'><label>Schrift</label><select id='xf'></select></div><div class='fl'><label>Größe mm</label><input id='xs' type='number' value='20'></div><div class='fl'><label>Tiefe mm</label><input id='xd' type='number' value='4'></div><button id='xa' class='pri' style='width:100%'>Text hinzufügen</button><h4>Kurve zeichnen</h4><div class='fl'><label>Radius mm</label><input id='cr' type='number' value='2' step='.5'></div><div class='fl'><label>Höhe mm</label><input id='ch' type='number' value='10'></div><div class='fl'><label></label><span><input id='cc' type='checkbox' style='width:auto'> geschlossen</span></div><button id='cs' class='pri' style='width:100%'>Kurve starten (K)</button><div class='g2' style='margin-top:5px'><button id='ct'>Als Rohr</button><button id='cf'>Als Fläche</button></div><button id='cx' style='width:100%;margin-top:5px'>Punkte löschen</button><h4>Hand-Skizze → 3D-Teil</h4><div class="fl"><label>Extrusion mm</label><input id="skh" type="number" value="8" min="0.2" step="0.5"></div><button id="skfinish" class="pri" style="width:100%">Umrandung schließen & 3D-Teil</button><button id="skclear" style="width:100%;margin-top:5px">Skizze löschen</button><small style="display:block;color:var(--mut);margin:5px 0">Hand-Skizze wählen, dann Eckpunkte auf dem Modell anklicken. Mindestens 3 Punkte setzen.</small><h4>Szene</h4><div id="tree"></div>
 </aside>
 <div id="view"><canvas id="cv"></canvas>
  <div id="vc"><button data-v="top">Oben</button><button data-v="front">Vorne</button><button data-v="right">Rechts</button><button data-v="iso">Iso</button></div>
@@ -272,7 +272,7 @@ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(!sel.length)r
  sel.forEach(m=>{const p=m.position.toArray(),k=m.scale.toArray();p[ax]=2*c-p[ax];k[ax]*=-1;m.position.fromArray(p);m.scale.fromArray(k)});done()});
 
 // Werkzeuge, Snap, Ansichten
-function setTool(t){tool=t;document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));select(sel);mClear();$('#info').textContent=t==='curve'?'Kurve: Punkte auf das Raster klicken, dann „Als Rohr“ oder „Als Fläche“':t==='measure'?'Messen: zwei Punkte auf Oberflächen anklicken':'Klick: wählen · Shift: mehrere · Raster 10 mm / 1 mm · Einheit: mm'}
+function setTool(t){tool=t;document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));select(sel);mClear();$('#info').textContent=t==='curve'?'Kurve: Punkte auf das Raster klicken, dann „Als Rohr“ oder „Als Fläche“':t==='measure'?'Messen: zwei Punkte auf Oberflächen anklicken':t==='sketch'?'Hand-Skizze: Eckpunkte nacheinander auf dem 3D-Modell anklicken':t==='eraser'?'Radierer: Skizze anklicken, um sie zu löschen':'Klick: wählen · Shift: mehrere · Raster 10 mm / 1 mm · Einheit: mm'}
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>setTool(b.dataset.t));
 F('snap').onchange=e=>{const v=+e.target.value;tc.setTranslationSnap(v||null);tc.setRotationSnap(v?R.MathUtils.degToRad(15):null)};tc.setTranslationSnap(1);tc.setRotationSnap(R.MathUtils.degToRad(15));
 const VW={top:[0,260,.01],front:[0,60,260],right:[260,60,0],iso:[130,110,130]};
@@ -284,6 +284,31 @@ F('un').onclick=undo;F('re').onclick=redo;F('copy').onclick=copySelection;F('pas
 
 const ray=new R.Raycaster(),mv=new R.Vector2();let dn=null,gz=false,mp2=[];
 const mg=new R.Group();sc.add(mg);
+const sketchGroup=new R.Group();sc.add(sketchGroup);
+let sketchPts=[];
+function drawSketch(){
+ while(sketchGroup.children.length){const o=sketchGroup.children.pop();if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();sketchGroup.remove(o)}
+ if(sketchPts.length){const dots=sketchPts.map(p=>new R.Mesh(new R.SphereGeometry(.65,8,6),new R.MeshBasicMaterial({color:0x42ffb0,depthTest:false})));dots.forEach((d,i)=>{d.position.copy(sketchPts[i]);d.renderOrder=20;sketchGroup.add(d)});
+ if(sketchPts.length>1){const line=new R.Line(new R.BufferGeometry().setFromPoints(sketchPts),new R.LineBasicMaterial({color:0x42ffb0,depthTest:false}));line.renderOrder=20;sketchGroup.add(line)}}
+}
+function clearSketch(){sketchPts=[];drawSketch()}
+function makeSketchPart(){
+ if(sketchPts.length<3){toast('Bitte mindestens 3 Eckpunkte setzen');return}
+ const origin=sketchPts[0].clone(),normal=sketchNormal.clone().normalize();
+ let tangent=sketchPts[1].clone().sub(origin);tangent.addScaledVector(normal,-tangent.dot(normal));
+ if(tangent.lengthSq()<1e-8){toast('Die ersten zwei Punkte liegen zu nah beieinander');return}
+ tangent.normalize();const bitangent=new R.Vector3().crossVectors(normal,tangent).normalize();
+ const pts=sketchPts.map(p=>{const d=p.clone().sub(origin);return new R.Vector2(d.dot(tangent),d.dot(bitangent))});
+ const shape=new R.Shape(pts);shape.closePath();
+ const h=Math.max(.2,+F('skh').value||8),g=new R.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,steps:1,curveSegments:1});
+ const a=g.attributes.position.array,out=[];
+ for(let i=0;i<a.length;i+=3){const p=origin.clone().addScaledVector(tangent,a[i]).addScaledVector(bitangent,a[i+1]).addScaledVector(normal,a[i+2]);out.push(p.x,p.y,p.z)}
+ g.dispose();const geom=bakedGeo(out);geom.computeBoundingBox();const c=geom.boundingBox.getCenter(V3());geom.translate(-c.x,-c.y,-c.z);
+ const m=add('baked',{G:geom,p:c.toArray(),n:'Hand-Skizze'});
+ push();select([m]);clearSketch();setTool('sel');toast('3D-Teil erstellt')
+}
+let sketchNormal=new R.Vector3(0,1,0);
+F('skfinish').onclick=makeSketchPart;F('skclear').onclick=clearSketch;
 const marquee=document.createElement('div');
 marquee.style.cssText='position:absolute;display:none;border:1px solid #65a2ff;background:#4c8dff30;pointer-events:none;z-index:3';
 view.appendChild(marquee);
@@ -335,6 +360,8 @@ const hit=e=>{const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.wid
 cv.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY];gz=tc.axis!==null&&!!tc.object;if(tool==='facecopy'){boxStart=[e.clientX,e.clientY];marquee.style.display='block';marqueeAt(e)}});
 cv.addEventListener('pointermove',e=>{if(tool==='facecopy'&&boxStart)marqueeAt(e)});
 cv.addEventListener('pointerup',e=>{if(tool==='facecopy'&&boxStart){if(Math.hypot(e.clientX-boxStart[0],e.clientY-boxStart[1])>5)copySurfaceRect(e);else{marquee.style.display='none';boxStart=null;toast('Ziehe ein Rechteck über den gewünschten Oberflächenbereich')}dn=null;return}if(!dn||gz||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>4)return;const h=hit(e);
+ if(tool==='sketch'){if(!h){toast('Bitte direkt auf eine Oberfläche klicken');return}if(!sketchPts.length){sketchNormal.copy(h.face.normal).applyMatrix3(new R.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize()}if(!sketchPts.length||sketchPts[sketchPts.length-1].distanceTo(h.point)>.05){sketchPts.push(h.point.clone());drawSketch()}return}
+ if(tool==='eraser'){if(!sketchPts.length)return;let best=Infinity,idx=-1;sketchPts.forEach((p,i)=>{const d=p.distanceTo(h?h.point:new R.Vector3(Infinity,Infinity,Infinity));if(d<best){best=d;idx=i}});if(idx>=0&&best<8){sketchPts.splice(idx,1);drawSketch();toast('Skizzenpunkt entfernt')}else toast('Kein Skizzenpunkt in der Nähe');return}
  if(tool==='curve'){const p=V3();if(ray.ray.intersectPlane(gp,p)){const s=+F('snap').value;if(s){p.x=Math.round(p.x/s)*s;p.z=Math.round(p.z/s)*s}p.y=0;cp.push(p);cDraw()}return}if(tool==='measure'){if(!h)return;if(mp2.length>=2)mClear();mp2.push(h.point.clone());const s=new R.Mesh(new R.SphereGeometry(.8,10,8),new R.MeshBasicMaterial({color:0xffd23f,depthTest:false}));s.position.copy(h.point);s.renderOrder=9;mg.add(s);
   if(mp2.length===2){const l=new R.Line(new R.BufferGeometry().setFromPoints(mp2),new R.LineBasicMaterial({color:0xffd23f,depthTest:false}));l.renderOrder=9;mg.add(l);const d=mp2[1].clone().sub(mp2[0]);
    $('#info').textContent='Abstand: '+d.length().toFixed(2)+' mm (ΔX '+Math.abs(d.x).toFixed(2)+' · ΔY '+Math.abs(d.y).toFixed(2)+' · ΔZ '+Math.abs(d.z).toFixed(2)+')'}return}
