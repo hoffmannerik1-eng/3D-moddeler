@@ -363,8 +363,8 @@ const hit=e=>{const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.wid
   const key=p=>[p.x,p.y,p.z].map(v=>Math.round(v*10000)).join(',');
   const addEdge=(a,b,n)=>{
    const ka=key(a),kb=key(b),id=ka<kb?ka+'|'+kb:kb+'|'+ka,old=edgeMap.get(id);
-   if(old){if(old.normal.dot(n)<.995)old.sharp=true}
-   else edgeMap.set(id,{a:a.clone(),b:b.clone(),normal:n.clone(),sharp:false});
+   if(old){old.count++;if(old.normal.dot(n)<.995)old.sharp=true}
+   else edgeMap.set(id,{a:a.clone(),b:b.clone(),normal:n.clone(),sharp:false,count:1});
   };
   for(const m of objs){
    if(!m.visible)continue;
@@ -383,7 +383,7 @@ const hit=e=>{const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.wid
   }
   let best=null,bestD=13;
   for(const edge of edgeMap.values()){
-   if(!edge.sharp)continue;
+   if(!edge.sharp&&edge.count!==1)continue;
    const a=edge.a.clone().project(cam),b=edge.b.clone().project(cam);
    const ax=rect.left+(a.x+1)*rect.width/2,ay=rect.top+(1-a.y)*rect.height/2;
    const bx=rect.left+(b.x+1)*rect.width/2,by=rect.top+(1-b.y)*rect.height/2;
