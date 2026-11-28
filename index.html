@@ -150,7 +150,30 @@ function add(t,o={}){const m=new R.Mesh(o.G||geo(t,o.s||(t==='sph'||t==='tor'?48
  m.visible=o.v!==false;sc.add(m);objs.push(m);return m}
 function kill(m){tc.detach();sc.remove(m);objs.splice(objs.indexOf(m),1);m.geometry.dispose()}
 const ser=()=>JSON.stringify(objs.map(m=>{const u=m.userData;return{n:u.name,t:u.type,s:u.seg,r:u.ratio,h:u.hole,gr:u.grp||undefined,l:u.locked,v:m.visible,c:u.col,p:m.position.toArray().map(rd),q:[m.rotation.x,m.rotation.y,m.rotation.z].map(rd),k:m.scale.toArray().map(rd),g:(u.type==='baked'||u.type==='text')?Array.from(m.geometry.attributes.position.array,x=>+x.toFixed(4)):undefined,x:u.type==='text'?{txt:u.txt,font:u.font,fs:u.fs,dp:u.dp}:undefined}}));
-function restore(js){[...objs].forEach(kill);JSON.parse(js).forEach(d=>add(d.t,{...d,G:d.g?bakedGeo(d.g):null}));select([])}
+function restore(js){
+ const parsed=JSON.parse(js);
+ const rows=Array.isArray(parsed)?parsed:(parsed&&(
+  Array.isArray(parsed.objects)?parsed.objects:
+  Array.isArray(parsed.parts)?parsed.parts:
+  Array.isArray(parsed.meshes)?parsed.meshes:
+  Array.isArray(parsed.scene)?parsed.scene:null
+ ));
+ if(!Array.isArray(rows)||!rows.length)throw new Error('Keine Objektliste gefunden');
+ const allowed=['box','cyl','sph','cone','tor','tube','baked','text'];
+ const clean=rows.map((d,i)=>{
+  if(!d||typeof d!=='object')throw new Error('Ungültiges Objekt '+(i+1));
+  const t=d.t||d.type||'box';
+  if(!allowed.includes(t))throw new Error('Unbekannter Körper-Typ: '+t);
+  const p=Array.isArray(d.p)?d.p:(Array.isArray(d.position)?d.position:[0,0,0]);
+  const q=Array.isArray(d.q)?d.q:(Array.isArray(d.rotation)?d.rotation:[0,0,0]);
+  const k=Array.isArray(d.k)?d.k:(Array.isArray(d.scale)?d.scale:(Array.isArray(d.size)?d.size:DEF[t]));
+  if(p.length!==3||q.length!==3||k.length!==3||![...p,...q,...k].every(Number.isFinite))throw new Error('Ungültige Maße bei Objekt '+(i+1));
+  return {...d,t,n:d.n||d.name||NM[t]+' '+(i+1),s:d.s??d.seg,r:d.r??d.ratio,h:d.h??d.hole,gr:d.gr??d.group,l:d.l??d.locked,v:d.v??d.visible,c:d.c??d.color,p,q,k,G:d.g?bakedGeo(d.g):null};
+ });
+ [...objs].forEach(kill);
+ clean.forEach(d=>add(d.t,d));
+ select([]);
+}
 let hist=[],hi=-1;
 function push(){const s=ser();if(s===hist[hi])return;hist=hist.slice(0,hi+1);hist.push(s);if(hist.length>60)hist.shift();hi=hist.length-1}
 const undo=()=>{if(hi>0){restore(hist[--hi])}else toast('Nichts rückgängig')},redo=()=>{if(hi<hist.length-1)restore(hist[++hi]);else toast('Nichts zu wiederholen')};
